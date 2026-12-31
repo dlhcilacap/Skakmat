@@ -1,5 +1,5 @@
 // Menyimpan seluruh aplikasi di perangkat agar bisa dibuka tanpa internet.
-const VERSI = 'skakmat-e284bc9efd';
+const VERSI = 'skakmat-a0b6900267';
 const FILES = [
  "./",
  "app.js",

@@ -17,7 +17,7 @@ export const today = () => { const d = new Date(); return `${d.getFullYear()}-${
 
 /* ---------- Penyimpanan ---------- */
 const BLANK = { v: 1, at: 0, rt: 800, prt: 800, rh: [], ph: [], done: {}, fail: [], th: {}, games: [], mist: [], open: {}, end: {}, les: {}, days: {}, rush: 0, coord: 0, best: {}, daily: {}, gm: {}, cups: 0, solved: 0,
-  set: { nota: 'id', sound: true, coord: true, evb: false, papan: 'laut', coach: true, lvl: 3, side: 'w', tc: '0', tab: 'komp', celo: 1000, bidak: 'cburnett', voice: false, buta: false, autoq: false, depth: 22, mpv: 3, var: 'acak', voor: 'q' } };
+  set: { nota: 'id', sound: true, coord: true, evb: false, papan: 'laut', coach: true, lvl: 3, side: 'w', tc: '0', tab: 'komp', celo: 1000, bidak: 'cburnett', voice: false, buta: false, autoq: false, depth: 22, mpv: 3, penuh: true, var: 'acak', voor: 'q' } };
 export let S = structuredClone(BLANK);
 const ls = { get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }, set(k, v) { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} } };
 const fill = o => ({ ...structuredClone(BLANK), ...o, set: { ...BLANK.set, ...(o?.set || {}) } });
@@ -130,7 +130,32 @@ export function moveList(moves, cur, tags, start = START) {
   return `<div class="moves num" id="moves">${h || '<span></span><span style="grid-column:span 2">Belum ada langkah</span>'}</div>`;
 }
 export function scrollMoves() { const b = $('#moves'), e = b?.querySelector('[aria-current]'); if (e) b.scrollTop = e.offsetTop - b.clientHeight / 2; }
-export function enter(m, wide) { panel.classList.toggle('tac', m === Tac); $('#board').classList.toggle('buta', !!S.set.buta && (m === Play || m === R.Net)); try { tts?.stop(); speechSynthesis.cancel(); } catch (e) {} if (mode && mode !== m) mode.leave?.(); eng.cancel(); mode = m; board.onTap = null; $('.big')?.remove(); $('#app').classList.toggle('wide', !!wide); panel.hidden = !!wide; home.hidden = !wide; evbar(null, 'w', false); $('#app').scrollTop = panel.scrollTop = 0;
+/* ---------- Layar penuh di HP ---------- */
+const ICO = { back: 'M15 5l-7 7 7 7', menu: 'M4 7h16M4 12h16M4 17h16', hint: 'M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.6.5.9 1 .9 1.7h5.4c0-.7.3-1.2.9-1.7A6 6 0 0 0 12 3z', undo: 'M9 14L4 9l5-5M4 9h9a6 6 0 0 1 0 12h-3', prev: 'M15 5l-7 7 7 7', next: 'M9 5l7 7-7 7', flip: 'M7 4v15M7 4L4 7M7 4l3 3M17 20V5M17 20l-3-3M17 20l3-3', chart: 'M4 20V10M10 20V4M16 20v-7M21 20H3', plus: 'M12 5v14M5 12h14', eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z', again: 'M20 11a8 8 0 1 0-2 6M20 5v6h-6', cup: 'M8 4h8v5a4 4 0 0 1-8 0zM8 6H4c0 3 2 4 4 4M16 6h4c0 3-2 4-4 4M12 13v4M8 20h8' };
+const ic = k => `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICO[k]}"/></svg>`;
+export const phone = () => matchMedia('(max-width:759px)').matches; let lock = null, fHash = '', full = 0;
+export function setFokus(on) {
+  const c = document.body.classList, was = c.contains('fokus'); if (on === was) return; c.toggle('fokus', on); $('#fsheet').className = '';
+  if (on) { fHash = location.hash; if (!phone()) return; if (PWA && !history.state?.f) try { history.pushState({ f: 1 }, ''); } catch (e) {} if (S.set.penuh !== false && document.fullscreenEnabled && !document.fullscreenElement) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => full = 1).catch(() => {}); navigator.wakeLock?.request('screen').then(l => lock = l).catch(() => {}); }
+  else { lock?.release().catch(() => {}); lock = null; if (full && document.fullscreenElement) document.exitFullscreen().catch(() => {}); full = 0; }
+}
+// Kepala, strip langkah, dan bilah alat untuk tampilan HP.
+export function fok(o) {
+  $('#fhead').innerHTML = `<button data-f="back" aria-label="Kembali">${ic('back')}</button><div><b>${o.t || ''}</b>${o.s ? `<small>${o.s}</small>` : ''}</div>${o.menu ? `<button data-f="menu" aria-label="Menu">${ic('menu')}</button>` : '<button disabled aria-hidden="true"></button>'}`;
+  const st = $('#fstrip'); st.innerHTML = o.strip || ''; const cur = st.querySelector('[aria-current]'); if (cur) st.scrollLeft = cur.offsetLeft - st.clientWidth / 2;
+  $('#fbar').innerHTML = (o.tools || []).map(([d, i, t, x = '', c = '']) => `<button data-do="${d}" class="${c}" ${x}>${ic(i)}<span>${t}</span></button>`).join('');
+  if (o.menu) $('#fsheet').innerHTML = `<div role="menu">${o.menu.map(([d, t, r, c]) => `<button data-do="${d}" role="menuitem" ${c ? `data-c="${c}" class="warn"` : ''}>${t}${r ? `<small>${r}</small>` : ''}</button>`).join('')}<button data-f="tutup">Tutup</button></div>`;
+}
+export function strip(moves, cur, start = START) { const c = new Chess(start); return moves.map((u, i) => { const w = c.turn() === 'w', n = c.moveNumber(), m = c.move(toMove(u)); return (w || !i ? `<span>${n}.</span>` : '') + btn('ply:' + (i + 1), nota(m.san), '', i + 1 === cur ? 'aria-current="true"' : ''); }).join('') || '<span>Belum ada langkah</span>'; }
+const fBack = () => { const s = $('#fsheet'); if (s.className) { s.className = ''; return; } if (mode === Play) { Play.peek = 1; Play.keep(); Play.render(); scrollTo(0, 0); } else (clicks.home || clicks.lob)?.(); };
+document.addEventListener('click', e => {
+  const f = e.target.closest('[data-f]')?.dataset.f, s = $('#fsheet'); if (f === 'back') { if (PWA && history.state?.f) history.back(); else fBack(); } else if (f === 'menu') s.className = 'on'; else if (f === 'tutup' || e.target === s) s.className = '';
+  const b = e.target.closest('#fsheet [data-do]'); if (!b) return; if (b.dataset.c && !b.dataset.y) { b.dataset.y = 1; b.textContent = b.dataset.c; e.stopImmediatePropagation(); } else s.className = '';
+}, true);
+addEventListener('popstate', () => { if (PWA && document.body.classList.contains('fokus') && location.hash === fHash) { const o = $('#fsheet').className; fBack(); if (o || document.body.classList.contains('fokus')) try { history.pushState({ f: 1 }, ''); } catch (e) {} } });
+document.addEventListener('visibilitychange', () => { if (!document.hidden && document.body.classList.contains('fokus') && phone()) navigator.wakeLock?.request('screen').then(l => lock = l).catch(() => {}); });
+
+export function enter(m, wide) { if (m !== Play) { fok({ t: m.nama || 'Latihan' }); setFokus(!wide && m !== An && m !== R.Edit); } panel.classList.toggle('tac', m === Tac); $('#board').classList.toggle('buta', !!S.set.buta && (m === Play || m === R.Net)); try { tts?.stop(); speechSynthesis.cancel(); } catch (e) {} if (mode && mode !== m) mode.leave?.(); eng.cancel(); mode = m; board.onTap = null; $('.big')?.remove(); $('#app').classList.toggle('wide', !!wide); panel.hidden = !!wide; home.hidden = !wide; evbar(null, 'w', false); $('#app').scrollTop = panel.scrollTop = 0;
   document.querySelectorAll('header nav a').forEach(a => a.hash === '#' + m.tab ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); }
 export const goalN = 10, bump = () => { const d = today(); S.days[d] = (S.days[d] || 0) + 1; };
 export function streak() { let n = 0; const d = new Date(); const k = () => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; if (!S.days[k()]) d.setDate(d.getDate() - 1); while (S.days[k()]) { n++; d.setDate(d.getDate() - 1); } return n; }
@@ -178,7 +203,8 @@ const acak = () => { const a = Array(8).fill(''), put = (f, p) => a[f] = p, r = 
 function voor(side) { const c = new Chess(), [, f] = VOOR[S.set.voor], op = side === 'w' ? 'b' : 'w', rk = S.set.voor === 'p' ? (op === 'w' ? 2 : 7) : op === 'w' ? 1 : 8; c.remove(f + rk); const p = c.fen().split(' '); if (S.set.voor === 'r') p[2] = p[2].replace(op === 'w' ? 'Q' : 'q', ''); return p.join(' '); }
 export const Play = {
   tab: 'main', G: null,
-  open() { enter(this); this.G ||= ls.get('skakmat-partai'); if (this.G && !this.c) this.load(); this.last = Date.now(); this.render(); if (this.G && !this.G.over) this.turn(); },
+  peek: 0,
+  open() { enter(this); this.peek = 0; this.G ||= ls.get('skakmat-partai'); if (this.G && !this.c) this.load(); this.last = Date.now(); this.render(); if (this.G && !this.G.over) this.turn(); },
   load() { const G = this.G; this.c = new Chess(G.start); this.fens = [G.start]; for (const u of G.moves) { this.c.move(toMove(u)); this.fens.push(this.c.fen()); } G.view = G.moves.length; G.warn = null; },
   leave() { this.keep(); clearInterval(this.tick); this.pre = null; },
   keep() { ls.set('skakmat-partai', this.G); },
@@ -186,29 +212,36 @@ export const Play = {
     eng.cancel(); const s = S.set, side = o.side || (s.side === 'r' ? (Math.random() < .5 ? 'w' : 'b') : s.side), duo = !!o.duo, lvl = o.lvl || s.lvl || 3, V = o.var || null, tc = o.start ? TC['0'] : TC[s.tc] || TC['0'];
     const st = o.start || (V === 'acak' ? acak() : V === 'voor' ? voor(side) : START), pr = duo ? {} : opp(lvl);
     this.G = { id: Date.now(), start: st, moves: [], user: side, lvl, elo: pr.elo, duo, var: V, tur: o.tur, tc: tc.slice(0, 2), clk: { w: tc[0] * 1000, b: tc[0] * 1000 }, coach: s.coach && !duo && !o.tur && !['bukit', 'tiga'].includes(V), flip: side === 'b' && !duo, over: null, view: 0, msg: V ? { t: VARIAN[V].text } : null, back: 0, hints: 0 };
-    if (o.start || V) this.G.odd = true; this.load(); this.last = Date.now(); enter(this); this.render(); this.turn();
+    if (o.start || V) this.G.odd = true; this.load(); this.last = Date.now(); this.peek = 0; enter(this); this.render(); this.turn();
   },
   L() { const G = this.G; return G.elo ? { ...opp(G.lvl || 1), elo: G.elo } : opp(G.lvl || 1); },
   cek() { const n = { w: 0, b: 0 }, G = this.G; if (this.ck?.k === this.fens.length && this.ck.g === G.id) return this.ck.n; this.fens.forEach((f, i) => { if (i && new Chess(f).inCheck()) n[f.split(' ')[1] === 'w' ? 'b' : 'w']++; }); this.ck = { k: this.fens.length, g: G.id, n }; return n; },
   mine() { const G = this.G; return !G.over && !G.warn && (G.duo || this.c.turn() === G.user); },
   render() {
     const G = this.G; clearInterval(this.tick);
-    if (!G) return this.setup();
+    if (!G || this.peek) return this.setup();
     const fen = this.fens[G.view], live = G.view === G.moves.length;
     draw(fen, { flip: G.flip, last: G.moves[G.view - 1], free: live && this.mine(), arrows: G.arrows, hl: G.pm ? { hint: [G.pm.slice(0, 2), G.pm.slice(2, 4)] } : G.hl });
     if (live && !G.duo && !G.over && !G.warn && this.c.turn() !== G.user) { const f = fen.split(' '); f[1] = G.user; f[3] = '-'; try { board.dests = dests(new Chess(f.join(' '))); } catch (e) {} }
     this.bars(); if (G.tc[0] && !G.over) this.tick = setInterval(() => this.clock(), 100);
     const L = this.L(), op = G.var ? VARIAN[G.var].name + (G.var === 'tiga' ? `, skak kamu ${this.cek()[G.user]}, lawan ${this.cek()[G.user === 'w' ? 'b' : 'w']}` : '') : opening(this.fens), M = G.warn ? this.warnBox() : G.over ? this.overBox() : `<div class="msg ${G.msg?.k || ''}" aria-live="polite"><p>${G.msg?.t || (G.duo ? 'Bergantian menggerakkan bidak di layar ini.' : G.coach ? 'Pelatih aktif. Saya akan menegur jika langkahmu merugikan.' : 'Selamat bermain.')}</p></div>`;
-    panel.innerHTML = `<div class="row"><div class="grow"><h2>${G.duo ? 'Main berdua' : L.name.replace(/^(?!Lawan)/, 'Lawan ')}</h2><p class="mute">${op || (G.odd ? 'Dari posisi pilihan' : 'Pembukaan belum dikenali')}</p></div>${btn('new', 'Partai baru')}</div>${M}${moveList(G.moves, G.view, null, G.start)}
+    panel.innerHTML = `<div class="row pc"><div class="grow"><h2>${G.duo ? 'Main berdua' : L.name.replace(/^(?!Lawan)/, 'Lawan ')}</h2><p class="mute">${op || (G.odd ? 'Dari posisi pilihan' : 'Pembukaan belum dikenali')}</p></div>${btn('new', 'Partai baru')}</div>${M}${moveList(G.moves, G.view, null, G.start)}
       <div class="nav">${btn('nav:0', '⏮', '', 'aria-label="Awal"')}${btn('nav:-', '◀', '', 'aria-label="Mundur"')}${btn('nav:+', '▶', '', 'aria-label="Maju"')}${btn('nav:e', '⏭', '', 'aria-label="Terakhir"')}</div>
-      <div class="row">${G.over ? '' : (G.duo || G.tur || ['bukit', 'tiga'].includes(G.var) ? '' : btn('hint', 'Petunjuk')) + (G.tur ? '' : btn('undo', 'Urungkan', '', G.moves.length ? '' : 'disabled'))}${btn('flip', 'Balik papan')}${G.over ? '' : G.duo ? btn('drawduo', 'Sepakat remis') : btn('draw', 'Tawar remis') + btn('resign', G.sure ? 'Yakin menyerah?' : 'Menyerah')}</div>`;
-    scrollMoves();
+      <div class="row pc">${G.over ? '' : (G.duo || G.tur || ['bukit', 'tiga'].includes(G.var) ? '' : btn('hint', 'Petunjuk')) + (G.tur ? '' : btn('undo', 'Urungkan', '', G.moves.length ? '' : 'disabled'))}${btn('flip', 'Balik papan')}${G.over ? '' : G.duo ? btn('drawduo', 'Sepakat remis') : btn('draw', 'Tawar remis') + btn('resign', G.sure ? 'Yakin menyerah?' : 'Menyerah')}</div>`;
+    scrollMoves(); this.phoneUI();
     act({ new: () => { if (!G.over && G.moves.length > 1 && !G.sure2) { G.sure2 = 1; toast('Tekan sekali lagi untuk meninggalkan partai ini'); return; } eng.cancel(); this.G = null; this.c = null; this.keep(); this.render(); },
       ply: i => { G.view = +i; G.arrows = G.hl = null; this.render(); }, nav: k => this.nav(k), flip: () => { G.flip = !G.flip; this.render(); },
       hint: () => this.hint(), undo: () => this.undo(), resign: () => { if (!G.sure) { G.sure = 1; this.render(); return; } this.end(G.user === 'w' ? '0-1' : '1-0', 'Kamu menyerah'); },
       draw: () => this.offer(), drawduo: () => this.end('1/2-1/2', 'Remis disepakati'), redo: () => { G.warn = null; G.arrows = null; this.undo(true); }, keepgo: () => { G.warn = null; G.arrows = null; G.msg = { t: 'Baik, partai dilanjutkan.' }; this.last = Date.now(); this.render(); this.turn(); },
       best: () => { G.arrows = [{ a: G.warn.best.slice(0, 2), b: G.warn.best.slice(2, 4), c: '#24b57b' }]; G.warn.shown = 1; G.view = G.moves.length - 1; this.render(); },
-      an: () => An.load(G.start, G.moves, { user: G.duo ? null : G.user, review: true, id: G.id }), tur: () => { this.G = null; this.c = null; this.keep(); S.set.tab = 'turnamen'; this.render(); }, again: () => { this.start({ duo: G.duo, lvl: G.lvl, var: G.var, side: G.duo ? 'w' : G.user === 'w' ? 'b' : 'w' }); } });
+      an: () => An.load(G.start, G.moves, { user: G.duo ? null : G.user, review: true, id: G.id }), tur: () => { this.G = null; this.c = null; this.keep(); S.set.tab = 'turnamen'; this.render(); }, mresign: () => { G.sure = 1; clicks.resign(); }, mnew: () => { G.sure2 = 1; clicks.new(); }, mset: k => { if (k === 'coach') G.coach = S.set.coach = !G.coach; else S.set[k] = k === 'penuh' ? S.set.penuh === false : !S.set[k]; save(); prefs(); if (k === 'penuh') { if (S.set.penuh) document.documentElement.requestFullscreen?.().then(() => full = 1).catch(() => {}); else document.exitFullscreen?.().catch(() => {}); } if (k === 'evb' && !S.set.evb) evbar(null, 'w', false); this.render(); if (k === 'evb' && S.set.evb) eng.search({ fen, depth: 12, time: 400 }).then(r => r && mode === this && evbar(r.lines[0], fen.split(' ')[1])); },
+      again: () => { this.start({ duo: G.duo, lvl: G.lvl, var: G.var, side: G.duo ? 'w' : G.user === 'w' ? 'b' : 'w' }); } });
+  },
+  phoneUI() {
+    const G = this.G, on = v => v ? 'Aktif' : 'Mati', sp = ['bukit', 'tiga'].includes(G.var), nv = [['nav:-', 'prev', 'Mundur', G.view ? '' : 'disabled'], ['nav:+', 'next', 'Maju', G.view < G.moves.length ? '' : 'disabled']];
+    setFokus(true); fok({ t: G.duo ? 'Main berdua' : G.tur ? 'Turnamen' : G.var ? VARIAN[G.var].name : 'Lawan komputer', s: G.var === 'tiga' ? `Skak kamu ${this.cek()[G.user]}, lawan ${this.cek()[G.user === 'w' ? 'b' : 'w']}` : opening(this.fens), strip: strip(G.moves, G.view, G.start),
+      tools: G.over ? [G.tur ? ['tur', 'cup', 'Klasemen', '', 'go'] : ['again', 'again', 'Main lagi', '', 'go'], ['an', 'chart', 'Analisis'], ...nv, ['new', 'plus', 'Baru']] : [...(G.duo || G.tur || sp ? [['flip', 'flip', 'Balik']] : [['hint', 'hint', 'Petunjuk']]), ...(G.tur ? [] : [['undo', 'undo', 'Urungkan', G.moves.length ? '' : 'disabled']]), ...nv],
+      menu: [['flip', 'Balik papan'], ...(G.duo || G.tur || sp ? [] : [['mset:coach', 'Pelatih', on(G.coach)]]), ['mset:sound', 'Suara bidak', on(S.set.sound)], ...(G.duo || G.tur ? [] : [['mset:evb', 'Bilah evaluasi', on(S.set.evb)]]), ...(document.fullscreenEnabled ? [['mset:penuh', 'Sembunyikan bilah HP', on(S.set.penuh !== false)]] : []), ...(G.over ? [] : [G.duo ? ['drawduo', 'Sepakat remis', '', 'Yakin sepakat remis?'] : ['draw', 'Tawar remis'], ...(G.duo ? [] : [['mresign', 'Menyerah', '', 'Yakin menyerah? Tekan lagi']]), ['mnew', 'Tinggalkan partai', '', 'Yakin? Partai ini dihapus']])] });
   },
   nav(k) { const G = this.G; if (!G) return; G.view = k === '0' ? 0 : k === 'e' ? G.moves.length : Math.max(0, Math.min(G.moves.length, G.view + (k === '+' ? 1 : -1))); G.arrows = G.hl = null; this.render(); },
   bars() {
@@ -268,11 +301,11 @@ export const Play = {
     }
     if (G.tur) R.Tur.done(G.over.s); snd.end(); this.keep(); this.render();
   },
-  overBox() { const G = this.G, o = G.over, t = G.duo ? (o.res === '1/2-1/2' ? 'Remis' : o.res === '1-0' ? 'Putih menang' : 'Hitam menang') : o.s === 1 ? 'Kamu menang' : o.s ? 'Remis' : 'Kamu kalah'; return `<div class="msg ${!G.duo && o.s === 1 ? 'good' : ''}"><h2>${t}</h2><p>${esc(o.why)}.${o.d ? ` Peringkatmu ${o.d > 0 ? 'naik' : 'turun'} ${Math.abs(o.d)} menjadi ${S.rt}.` : ''}${o.s === 1 && !G.duo && (G.back || G.hints) ? ' Kemenangan dengan bantuan tidak menaikkan peringkat.' : ''}</p><div class="row">${G.tur ? btn('tur', 'Kembali ke turnamen', 'go') : ''}${btn('an', 'Analisis partai', G.tur ? '' : 'go')}${G.tur ? '' : btn('again', G.duo ? 'Main lagi' : 'Tukar warna, main lagi')}</div></div>`; },
+  overBox() { const G = this.G, o = G.over, t = G.duo ? (o.res === '1/2-1/2' ? 'Remis' : o.res === '1-0' ? 'Putih menang' : 'Hitam menang') : o.s === 1 ? 'Kamu menang' : o.s ? 'Remis' : 'Kamu kalah'; return `<div class="msg ${!G.duo && o.s === 1 ? 'good' : ''}"><h2>${t}</h2><p>${esc(o.why)}.${o.d ? ` Peringkatmu ${o.d > 0 ? 'naik' : 'turun'} ${Math.abs(o.d)} menjadi ${S.rt}.` : ''}${o.s === 1 && !G.duo && (G.back || G.hints) ? ' Kemenangan dengan bantuan tidak menaikkan peringkat.' : ''}</p><div class="row pc">${G.tur ? btn('tur', 'Kembali ke turnamen', 'go') : ''}${btn('an', 'Analisis partai', G.tur ? '' : 'go')}${G.tur ? '' : btn('again', G.duo ? 'Main lagi' : 'Tukar warna, main lagi')}</div></div>`; },
   setup() {
-    const s = S.set, tab = s.tab, V = s.var; draw(START, { flip: s.side === 'b' && tab !== 'berdua' }); evbar(null, 'w', false); bars('<span class="who">Lawan</span>', `<span class="who">Kamu <small>${S.rt}</small></span>`);
-    const tabs = `<div class="chips">${[['komp', 'Komputer'], ['varian', 'Varian'], ['turnamen', 'Turnamen'], ['teman', 'Teman'], ['berdua', 'Berdua']].filter(([k]) => !PWA || k !== 'teman').map(([k, t]) => btn('tab:' + k, t, '', `aria-pressed="${k === tab}"`)).join('')}</div>`;
-    const base = { tab: v => { s.tab = v; re(); }, lvl: v => { s.lvl = +v; re(); }, side: v => { s.side = v; re(); }, var: v => { s.var = v; re(); }, voor: v => { s.voor = v; re(); }, start: () => this.start(tab === 'berdua' ? { duo: true } : tab === 'varian' ? { var: V } : {}), edit: () => R.Edit.open() }, re = () => { save(); this.render(); };
+    setFokus(false); const s = S.set, tab = s.tab, V = s.var; draw(START, { flip: s.side === 'b' && tab !== 'berdua' }); evbar(null, 'w', false); bars('<span class="who">Lawan</span>', `<span class="who">Kamu <small>${S.rt}</small></span>`);
+    const tabs = `${this.G ? `<div class="msg"><p>${this.G.over ? 'Partai terakhir sudah selesai.' : `Partai ${this.G.duo ? 'berdua' : 'lawan ' + this.L().name.replace(/^Lawan /, '')} belum selesai.`}</p>${btn('cont', this.G.over ? 'Lihat lagi' : 'Lanjutkan partai', 'go')}</div>` : ''}<div class="chips">${[['komp', 'Komputer'], ['varian', 'Varian'], ['turnamen', 'Turnamen'], ['teman', 'Teman'], ['berdua', 'Berdua']].filter(([k]) => !PWA || k !== 'teman').map(([k, t]) => btn('tab:' + k, t, '', `aria-pressed="${k === tab}"`)).join('')}</div>`;
+    const base = { tab: v => { s.tab = v; re(); }, lvl: v => { s.lvl = +v; re(); }, side: v => { s.side = v; re(); }, var: v => { s.var = v; re(); }, voor: v => { s.voor = v; re(); }, start: () => this.start(tab === 'berdua' ? { duo: true } : tab === 'varian' ? { var: V } : {}), edit: () => R.Edit.open(), cont: () => { this.peek = 0; this.last = Date.now(); this.render(); if (!this.G.over) this.turn(); } }, re = () => { save(); this.render(); };
     if (PWA && tab === 'teman') { s.tab = 'komp'; return this.render(); } if (tab === 'turnamen') return R.Tur.panel(tabs, base); if (tab === 'teman') return R.Net.lobby(tabs, base);
     if (!s.lvl) s.lvl = 3; const row = (l, n) => btn('lvl:' + l.id, `<span class="num">${n}</span><span>${l.name}${l.id === s.lvl ? `<br><small>${l.note}</small>` : ''}</span><small class="num">${l.elo}${l.id === 10 ? '+' : ''}</small>`, '', `aria-pressed="${l.id === s.lvl}"`);
     const oppo = `<div><h3>Lawan</h3><div class="lv" role="group" aria-label="Lawan">${row(opp(100), '=')}${row(opp(99), '#')}</div>${s.lvl === 99 ? `<label class="rng">Peringkat <b class="num" id="cev">${s.celo}</b><input type="range" id="ce" min="300" max="2800" step="50" value="${s.celo}"></label>` : ''}</div>
@@ -384,7 +417,7 @@ export const bOf = r => Math.min(14, Math.max(2, Math.floor(r / 200)));
 export async function daily(d = today()) { let h = 7; for (const c of d) h = (h * 31 + c.charCodeAt(0)) >>> 0; const a = await bucket(5 + h % 4); return a[(h >>> 3) % a.length]; }
 const RUSH = { rush3: ['Balapan 3 menit', 180], rush5: ['Balapan 5 menit', 300], surv: ['Bertahan hidup', 0] };
 export const Tac = {
-  tab: 'latihan', kind: 'latih', theme: '',
+  nama: 'Taktik', tab: 'latihan', kind: 'latih', theme: '',
   isR() { return !!RUSH[this.kind]; },
   async open(kind = 'latih', theme = '', o = {}) {
     this.tab = kind === 'kursus' ? 'belajar' : 'latihan'; enter(this); this.kind = kind; this.theme = theme; this.o = o; this.n = 0; this.ok = 0; this.q = null; this.run = 0; clearInterval(this.tick); panel.innerHTML = '<p>Memuat soal…</p>'; act({}); const tk = this.ses = Math.random(); await pmReady; if (tk !== this.ses || mode !== this) return;
@@ -435,16 +468,17 @@ export const Tac = {
     if (mode !== this || !this.q) return; const q = this.q, w = this.side === 'w' ? 'Putih' : 'Hitam'; bars(`<span class="who">${this.isR() ? RUSH[this.kind][0] : `Taktik <small>soal ${q.r}</small>`}</span>`, `<span class="who">Kamu <small>${S.prt}</small></span>`);
     if (this.isR()) { if (!$('#ro')) panel.innerHTML = `<button class="back" data-do="home">Akhiri</button>${RUSH[this.kind][1] ? `<h1 class="num" id="rt" style="font-size:64px">${fmt(this.end - Date.now())}</h1>` : ''}<div class="acc"><div><span class="mute">Benar</span><b id="ro"></b></div><div><span class="mute">Nyawa</span><b id="rl"></b></div></div><h2 id="rs"></h2>`; $('#ro').textContent = this.ok; $('#rl').textContent = this.lives; $('#rs').textContent = `Giliran ${w}`; act({ home: () => this.stop() }); return; }
     const done = this.fin && this.i >= this.m.length, f0 = after(q.f, this.m[0]), K = this.kind, sub = { ulang: 'Mengulang soal yang pernah gagal', harian: 'Soal harian ' + (this.o.d || today()), kursus: `Soal ${Math.min(8, this.n + (this.sc === this.tok ? 0 : 1))} dari ${this.list?.length || 8}`, atur: 'Soal pilihan' }[K] || (this.theme ? THEMES[this.theme] : 'Cari langkah terbaik');
-    panel.innerHTML = `<button class="back" data-do="home">← ${K === 'kursus' ? 'Semua pelajaran' : 'Semua latihan'}</button><div><h1>Giliran ${w}</h1><p class="mute">${sub}${this.n && K !== 'harian' ? `. ${this.ok} dari ${this.n} benar${this.run > 2 ? `, ${this.run} beruntun` : ''}.` : ''}</p></div>
+    panel.innerHTML = `<button class="back" data-do="home">← ${K === 'kursus' ? 'Semua pelajaran' : 'Semua latihan'}</button><div class="pc"><h1>Giliran ${w}</h1><p class="mute">${sub}${this.n && K !== 'harian' ? `. ${this.ok} dari ${this.n} benar${this.run > 2 ? `, ${this.run} beruntun` : ''}.` : ''}</p></div>
       ${this.fin ? `<div class="msg ${this.bad || this.help ? '' : 'good'}"><h3>${this.bad || this.help ? 'Selesai' : 'Tepat!'}${this.d && K === 'latih' ? ` <span class="num">${this.d > 0 ? '+' : ''}${this.d}</span>` : ''}</h3><p>${sanOf(f0, this.m[1])}, ${tell(f0, this.m[1])}.</p><p class="num">${pvSan(f0, this.m.slice(1), 12)}</p><p class="mute">${q.t.map(t => THEMES[t]).filter(Boolean).join(', ')}${/^s/.test(q.id) && q.id.length > 5 ? '' : `. <a href="https://lichess.org/training/${q.id}">Sumber soal</a>`}</p></div>` : `<div class="msg ${this.msg?.k || ''}" aria-live="polite"><p>${this.msg?.t || 'Lihat langkah terakhir lawan, lalu temukan jawabannya.'}</p>${this.help ? `<p>${TIPS[q.t.find(t => !['materi', 'akhir', 'tengah', 'awal', 'unggul'].includes(t)) || q.t[0]] || ''}</p>` : ''}</div>`}
-      <div class="row">${this.fin ? (K === 'harian' ? btn('home', 'Kembali ke Latihan', 'go') : btn('next', 'Soal berikutnya', 'go', done ? '' : 'disabled')) + btn('an', 'Analisis posisi') + btn('redo', 'Ulangi') : btn('hint', 'Petunjuk') + btn('sol', 'Lihat jawaban')}</div>`;
+      <div class="row pc">${this.fin ? (K === 'harian' ? btn('home', 'Kembali ke Latihan', 'go') : btn('next', 'Soal berikutnya', 'go', done ? '' : 'disabled')) + btn('an', 'Analisis posisi') + btn('redo', 'Ulangi') : btn('hint', 'Petunjuk') + btn('sol', 'Lihat jawaban')}</div>`;
+    fok({ t: `Giliran ${w}`, s: `${sub}${this.n && K !== 'harian' ? `, ${this.ok} dari ${this.n} benar` : ''}`, tools: this.fin ? [K === 'harian' ? ['home', 'back', 'Selesai', '', 'go'] : ['next', 'next', 'Berikutnya', done ? '' : 'disabled', 'go'], ['redo', 'again', 'Ulangi'], ['an', 'chart', 'Analisis']] : [['hint', 'hint', 'Petunjuk'], ['sol', 'eye', 'Lihat jawaban']] });
     act({ home: goHome, next: () => this.next(), redo: () => { const s = this.sc === this.tok; this.set(q); if (s) this.sc = this.tok; }, an: () => An.load(q.f, this.m, { cur: 1, flip: this.side === 'b' }), sol: () => { if (!this.busy && this.i) this.solve(); }, hint: () => { if (!this.i || this.busy) return; this.help = 1; const u = this.m[this.i]; this.render(); board.hl = { hint: [u.slice(0, 2)] }; board.marks(); } });
   },
 };
 
 /* ---------- Kesalahan sendiri ---------- */
 export const Mis = {
-  tab: 'latihan',
+  nama: 'Perbaiki langkahmu', tab: 'latihan',
   open() { enter(this); this.k = 0; this.solo = 0; this.next(); }, leave() { this.x = null; },
   one(fen, best, u) { enter(this); this.solo = 1; this.x = { fen, best, u }; this.fin = 0; this.msg = null; this.render(); },
   next() { const L = S.mist; if (!L.length) { draw(START, {}); bars(); panel.innerHTML = `<h1>Belum ada kesalahan tersimpan</h1><p>Mainkan satu partai lawan komputer, lalu tekan Analisis partai. Langkahmu yang merugikan akan muncul di sini untuk diulang.</p><div class="row">${btn('pl', 'Main sekarang', 'go')}${btn('home', 'Kembali')}</div>`; act({ pl: () => location.hash = 'main', home: goHome }); return; } this.x = L[this.k % L.length]; this.fin = 0; this.msg = null; this.render(); },
@@ -457,7 +491,7 @@ export const Mis = {
 
 /* ---------- Pembukaan ---------- */
 export const Op = {
-  tab: 'belajar',
+  nama: 'Pembukaan', tab: 'belajar',
   open(id, test) { enter(this); this.o = OPENINGS.find(o => o.id === id); this.test = !!test; this.i = 0; this.err = 0; this.c = new Chess(); this.msg = null; this.tok = Math.random(); this.step(); }, leave() { this.tok = 0; },
   async step() { const o = this.o, tok = this.tok; this.render(); if (this.i < o.line.length && this.c.turn() !== o.side) { await sleep(600); if (tok !== this.tok) return; const m = this.c.move(o.line[this.i++][0]); this.last = toUci(m); moveSnd(m, this.c); this.step(); } else if (this.i >= o.line.length && !this.end) { snd.ok(); if (this.test && !this.err) S.open[o.id] = 2; else S.open[o.id] ||= 1; bump(); save(); this.end = 1; this.render(); this.end = 0; } },
   onMove(u) { const [s, t] = this.o.line[this.i], c = new Chess(this.c.fen()), w = toUci(c.move(s)); if (u !== w) { this.err++; snd.no(); this.msg = { k: 'bad', t: this.test ? `Bukan itu. Petunjuk: ${t}` : 'Ikuti panah di papan untuk garis utama ini.' }; this.shown = this.err > 1; this.render(); return; } const m = this.c.move(s); this.last = u; moveSnd(m, this.c); this.i++; this.msg = { k: 'good', t: `<b>${nota(s)}.</b> ${t}` }; this.shown = 0; this.step(); },
@@ -470,7 +504,7 @@ export const Op = {
 /* ---------- Akhir permainan ---------- */
 const GOAL = { mat: 'Skakmat lawan', promosi: 'Promosikan pion dengan selamat', remis: 'Tahan remis selama 15 langkah' };
 export const End = {
-  tab: 'belajar',
+  nama: 'Akhir permainan', tab: 'belajar',
   open(id) { enter(this); this.e = ENDGAMES.find(e => e.id === id); this.c = new Chess(this.e.fen); this.side = this.c.turn(); this.moves = []; this.n = 0; this.res = null; this.msg = null; this.last = null; this.tok = Math.random(); this.render(); }, leave() { this.tok = 0; },
   done(ok, t) { this.res = { ok, t }; ok ? snd.ok() : snd.no(); if (ok) { S.end[this.e.id] = Math.min(S.end[this.e.id] || 999, this.n); bump(); save(); } this.render(); },
   chk() { const c = this.c, g = this.e.goal; if (c.isCheckmate()) return this.done(c.turn() !== this.side, c.turn() !== this.side ? `Skakmat dalam ${this.n} langkah.` : 'Kamu terkena skakmat.'), 1; if (c.isDraw() || c.isStalemate()) return this.done(g === 'remis', c.isStalemate() ? 'Pat, hasilnya remis.' : 'Hasilnya remis.'), 1; return 0; },
@@ -488,7 +522,7 @@ export const End = {
 
 /* ---------- Gerak dasar ---------- */
 export const Les = {
-  tab: 'belajar',
+  nama: 'Pelajaran', tab: 'belajar',
   open(id) { enter(this); this.l = LESSONS.find(l => l.id === id); this.f = this.l.fen; this.left = [...(this.l.stars || [])]; this.n = 0; this.fin = 0; this.msg = null; this.last = null; this.render(); },
   mk(f) { return new Chess(f, { skipValidation: true }); },
   onMove(u) { const l = this.l, c = this.mk(this.f), m = c.move(toMove(u)); this.n++; if (l.want) { if (l.want.includes(u)) { this.f = c.fen(); this.last = u; this.win(); } else { snd.no(); this.msg = c.isStalemate() ? 'Itu pat, hasilnya remis. Coba langkah lain.' : 'Langkah sah, tetapi bukan yang dicari. Coba lagi.'; this.render(); } return; }
@@ -500,7 +534,7 @@ export const Les = {
 
 /* ---------- Koordinat ---------- */
 export const Co = {
-  tab: 'latihan', side: 'w',
+  nama: 'Koordinat', tab: 'latihan', side: 'w',
   open() { enter(this); this.on = 0; board.set({ fen: '8/8/8/8/8/8/8/8 w - - 0 1', flip: this.side === 'b' }); $('#board').classList.add('nocoord'); this.render(); }, leave() { clearInterval(this.tick); $('.big')?.remove(); prefs(); },
   pick() { let s; do s = F[Math.floor(Math.random() * 8)] + (1 + Math.floor(Math.random() * 8)); while (s === this.t); this.t = s; $('.big').textContent = s; $('#say').textContent = s; },
   start() { this.on = 1; this.n = 0; this.end = Date.now() + 30000; $('.big')?.remove(); const b = document.createElement('div'); b.className = 'big'; $('#board').append(b); this.pick(); board.onTap = s => { const ok = s === this.t; board.hl = { [ok ? 'good' : 'bad']: [s] }; board.marks(); ok ? (this.n++, tone(660, .06), this.pick()) : snd.no(); $('#cn').textContent = this.n; }; this.render(); clearInterval(this.tick); this.tick = setInterval(() => { const t = this.end - Date.now(); $('#ct').textContent = fmt(t); if (t <= 0) { clearInterval(this.tick); this.on = 0; board.onTap = null; $('.big').remove(); this.best = this.n > S.coord; S.coord = Math.max(S.coord, this.n); bump(); save(); snd.end(); board.hl = {}; board.marks(); this.res = 1; this.render(); } }, 100); },
